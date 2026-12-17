@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Tailor Workbench | TailorBooking{% endblock %}
+
+{% block content %}
+<div class="container dashboard-wrap">
+    <div class="dash-header">
+        <div>
+            <h1>Tailor Workbench &mdash; {{ current_user.name }}</h1>
+            <p class="dash-subtitle">Specialty: {{ current_user.specialty or 'Custom Tailoring' }} | Manage assigned orders &amp; customer measurements.</p>
+        </div>
+    </div>
+
+    <div class="grid-3">
+        <div class="kpi-card">
+            <div class="kpi-label">Total Assigned Orders</div>
+            <div class="kpi-value">{{ orders | length }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Active In-Progress</div>
+            <div class="kpi-value">{{ in_progress_count }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Completed &amp; Delivered</div>
+            <div class="kpi-value">{{ completed_count }}</div>
+        </div>
+    </div>
+
+    <div class="tab-bar">
+        <button class="tab-btn" data-tab="assigned">Assigned Orders ({{ orders | length }})</button>
+        <button class="tab-btn" data-tab="measurements">Customer Measurements ({{ customer_measurements | length }})</button>
+    </div>
+
+    <!-- Tab 1: Assigned Orders -->
+    <div class="tab-panel" data-tab-panel="assigned">
+        {% if orders %}
+            {% for order in orders %}
+            <div class="card" style="margin-bottom: 18px;">
+                <div class="card-header">
+                    <div>
+                        <strong style="font-size:1.1rem;">{{ order.order_id }} &mdash; {{ order.garment_type }}</strong>
+                        <div style="font-size:0.88rem; color:var(--text-muted);">
+                            Customer: <strong>{{ order.customer_name }}</strong> | Fabric: {{ order.fabric_details }}
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <span class="badge badge-{{ order.status | lower | replace(' ', '-') }}">{{ order.status }}</span>
+                        <a href="{{ url_for('main.order_detail', order_id=order.order_id) }}" class="btn btn-sm btn-outline">Full Details</a>
+                    </div>
+                </div>
+
+                {% if order.measurement_id and measurements_by_id.get(order.measurement_id) %}
+                    {% set m = measurements_by_id.get(order.measurement_id) %}
+                    <div style="background:#f8fafc; padding:12px; border-radius:8px; margin-bottom:14px; font-size:0.85rem;">
+                        <strong>Linked Measurement ({{ m.profile_name }} - {{ m.unit }}):</strong>
+                        Chest: {{ m.chest or '-' }} | Waist: {{ m.waist or '-' }} | Hip: {{ m.hip or '-' }} |
+                        Shoulder: {{ m.shoulder or '-' }} | Sleeve: {{ m.sleeve_length or '-' }} | Length: {{ m.garment_length or '-' }}
+                        {% if m.custom_notes %} &mdash; <em>{{ m.custom_notes }}</em>{% endif %}
+                    </div>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('tailor.update_order', order_id=order.order_id) }}">
+                    <div class="form-grid" style="grid-template-columns: repeat(4, 1fr);">
+                        <div class="form-group">
+                            <label>Order Progress Stage</label>
+                            <select name="status">
+                                {% for st in order_statuses %}
+                                    <option value="{{ st }}" {% if order.status == st %}selected{% endif %}>{{ st }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Delivery Status</label>
+                            <select name="delivery_status">
+                                {% for dst in delivery_statuses %}
+                                    <option value="{{ dst }}" {% if order.delivery_status == dst %}selected{% endif %}>{{ dst }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Expected Delivery Date</label>
+                            <input type="date" name="expected_delivery_date" value="{{ order.expected_delivery_date }}">
+                        </div>
+                        <div class="form-group">
+                            <label>Progress Notes</label>
+                            <input type="text" name="progress_notes" placeholder="e.g. Stitching sleeves completed">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary">Save Progress &amp; Notify Customer</button>
+                </form>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="card empty-state">No orders assigned to you yet. Admin will assign orders shortly.</div>
+        {% endif %}
+    </div>
+
+    <!-- Tab 2: Manage Customer Measurements -->
+    <div class="tab-panel" data-tab-panel="measurements">
+        {% if customer_measurements %}
+            <div class="grid-2">
+                {% for m in customer_measurements %}
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <strong>{{ m.customer_name }} &mdash; {{ m.profile_name }}</strong><br>
+                            <small style="color:var(--text-muted);">{{ m.garment_type }} ({{ m.unit }})</small>
+                        </div>
+                        <span class="badge badge-assigned">{{ m.measurement_id }}</span>
+                    </div>
+                    <form method="POST" action="{{ url_for('tailor.update_measurement', measurement_id=m.measurement_id) }}">
+                        <div class="form-grid" style="grid-template-columns: repeat(4, 1fr);">
+                            <div class="form-group"><label>Chest</label><input type="text" name="chest" value="{{ m.chest }}"></div>
+                            <div class="form-group"><label>Waist</label><input type="text" name="waist" value="{{ m.waist }}"></div>
+                            <div class="form-group"><label>Hip</label><input type="text" name="hip" value="{{ m.hip }}"></div>
+                            <div class="form-group"><label>Shoulder</label><input type="text" name="shoulder" value="{{ m.shoulder }}"></div>
+                            <div class="form-group"><label>Sleeve</label><input type="text" name="sleeve_length" value="{{ m.sleeve_length }}"></div>
+                            <div class="form-group"><label>Length</label><input type="text" name="garment_length" value="{{ m.garment_length }}"></div>
+                            <div class="form-group"><label>Neck</label><input type="text" name="neck" value="{{ m.neck }}"></div>
+                            <div class="form-group"><label>Inseam</label><input type="text" name="inseam" value="{{ m.inseam }}"></div>
+                            <div class="form-group full">
+                                <label>Tailor Fit Notes</label>
+                                <input type="text" name="custom_notes" value="{{ m.custom_notes }}">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-sm btn-navy">Update Measurements</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card empty-state">No customer measurement profiles associated with your assigned orders yet.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

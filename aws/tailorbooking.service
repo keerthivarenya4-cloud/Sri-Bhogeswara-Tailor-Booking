@@ -1,0 +1,15 @@
+[Unit]
+Description=Gunicorn instance to serve TailorBooking Flask Application
+After=network.target
+
+[Service]
+User=ubuntu
+Group=www-data
+WorkingDirectory=/home/ubuntu/tailorbooking
+Environment="PATH=/home/ubuntu/tailorbooking/venv/bin"
+EnvironmentFile=/home/ubuntu/tailorbooking/.env
+ExecStart=/home/ubuntu/tailorbooking/venv/bin/gunicorn --workers 3 --bind 127.0.0.1:5000 app:app
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

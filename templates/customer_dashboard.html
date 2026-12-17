@@ -1,0 +1,423 @@
+{% extends "base.html" %}
+{% block title %}Customer Dashboard | TailorBooking{% endblock %}
+
+{% block content %}
+<div class="container dashboard-wrap">
+    <div class="dash-header">
+        <div>
+            <h1>Welcome, {{ current_user.name }}</h1>
+            <p class="dash-subtitle">Book appointments, manage your measurements, track orders &amp; deliveries.</p>
+        </div>
+    </div>
+
+    <div class="grid-4">
+        <div class="kpi-card">
+            <div class="kpi-label">Active Orders</div>
+            <div class="kpi-value">{{ active_order_count }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Delivered Orders</div>
+            <div class="kpi-value">{{ delivered_order_count }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Appointments</div>
+            <div class="kpi-value">{{ appointments | length }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Measurement Profiles</div>
+            <div class="kpi-value">{{ measurements | length }}</div>
+        </div>
+    </div>
+
+    <div class="tab-bar">
+        <button class="tab-btn" data-tab="orders">Orders &amp; Delivery ({{ orders | length }})</button>
+        <button class="tab-btn" data-tab="book">Book Appointment</button>
+        <button class="tab-btn" data-tab="measurements">Measurements ({{ measurements | length }})</button>
+        <button class="tab-btn" data-tab="appointments">Appointments ({{ appointments | length }})</button>
+        <button class="tab-btn" data-tab="feedback">Feedback &amp; Ratings</button>
+        <button class="tab-btn" data-tab="notifications">SNS Alerts ({{ notifications | length }})</button>
+    </div>
+
+    <!-- Tab 1: Orders & Delivery Tracking -->
+    <div class="tab-panel" data-tab-panel="orders">
+        <div class="card">
+            <div class="card-header">
+                <h3>My Tailoring Orders &amp; Delivery Schedule</h3>
+            </div>
+            {% if orders %}
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Garment &amp; Fabric</th>
+                                <th>Assigned Tailor</th>
+                                <th>Order Progress</th>
+                                <th>Delivery Schedule</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for order in orders %}
+                            <tr>
+                                <td><strong>{{ order.order_id }}</strong></td>
+                                <td>
+                                    <strong>{{ order.garment_type }}</strong><br>
+                                    <small style="color:var(--text-muted);">{{ order.fabric_details }}</small>
+                                </td>
+                                <td>{{ order.tailor_name }}</td>
+                                <td style="min-width: 190px;">
+                                    <span class="badge badge-{{ order.status | lower | replace(' ', '-') }}">{{ order.status }}</span>
+                                    <span style="font-size:0.8rem; margin-left:6px;">{{ order.progress_percent }}%</span>
+                                    <div class="progress-track">
+                                        <div class="progress-fill" style="width: {{ order.progress_percent }}%;"></div>
+                                    </div>
+                                    <small style="color:var(--text-muted);">{{ order.progress_notes }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge badge-{{ order.delivery_status | lower | replace(' ', '-') }}">
+                                        {{ order.delivery_status }}
+                                    </span><br>
+                                    <small>Expected: <strong>{{ order.expected_delivery_date or 'TBD' }}</strong></small><br>
+                                    <small style="color:var(--text-muted);">{{ order.delivery_method }}</small>
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('main.order_detail', order_id=order.order_id) }}" class="btn btn-sm btn-navy">
+                                        Track Details
+                                    </a>
+                                    {% if measurements and not order.measurement_id %}
+                                    <form method="POST" action="{{ url_for('customer.attach_measurement', order_id=order.order_id) }}" style="margin-top:6px;">
+                                        <select name="measurement_id" style="padding:4px 6px; font-size:0.8rem; margin-bottom:4px;">
+                                            {% for m in measurements %}
+                                            <option value="{{ m.measurement_id }}">{{ m.profile_name }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-outline">Link Fit</button>
+                                    </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state">No orders yet. Book your first tailoring appointment!</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Tab 2: Book Tailoring Appointment -->
+    <div class="tab-panel" data-tab-panel="book">
+        <div class="card">
+            <div class="card-header">
+                <h3>Book a New Tailoring Appointment</h3>
+                <span class="badge badge-confirmed">Instant SNS Confirmation</span>
+            </div>
+            <form method="POST" action="{{ url_for('customer.book_appointment') }}">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label for="garment_type">Garment Type</label>
+                        <select name="garment_type" id="garment_type" required>
+                            {% for g in garment_types %}
+                                <option value="{{ g }}">{{ g }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="service_type">Service Type</label>
+                        <select name="service_type" id="service_type">
+                            <option value="New Custom Stitch">New Custom Stitch</option>
+                            <option value="Measurement & Fitting Consultation">Measurement &amp; Fitting Consultation</option>
+                            <option value="Alteration / Resizing">Alteration / Resizing</option>
+                            <option value="Custom Embroidery & Stitch">Custom Embroidery &amp; Stitch</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="appointment_date">Preferred Date</label>
+                        <input type="date" name="appointment_date" id="appointment_date" min="{{ today_date }}" value="{{ today_date }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="time_slot">Time Slot</label>
+                        <select name="time_slot" id="time_slot" required>
+                            {% for slot in time_slots %}
+                                <option value="{{ slot }}">{{ slot }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="measurement_id">Attach Saved Measurement (Optional)</label>
+                        <select name="measurement_id" id="measurement_id">
+                            <option value="">-- Measure at Appointment / Add Later --</option>
+                            {% for m in measurements %}
+                                <option value="{{ m.measurement_id }}">{{ m.profile_name }} ({{ m.garment_type }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="delivery_method">Preferred Delivery Option</label>
+                        <select name="delivery_method" id="delivery_method">
+                            <option value="Home Delivery">Home Delivery</option>
+                            <option value="Store Pickup">Store Pickup</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="fabric_details">Fabric / Material Details</label>
+                        <input type="text" name="fabric_details" id="fabric_details" placeholder="e.g. Navy Italian Wool / Own Fabric">
+                    </div>
+                    <div class="form-group">
+                        <label for="delivery_address">Delivery Address</label>
+                        <input type="text" name="delivery_address" id="delivery_address" value="{{ current_user.address }}">
+                    </div>
+                    <div class="form-group full">
+                        <label for="notes">Design &amp; Styling Notes</label>
+                        <textarea name="notes" id="notes" rows="2" placeholder="Collar style, fit preference, event date..."></textarea>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Confirm Appointment &amp; Place Order</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tab 3: Measurements -->
+    <div class="tab-panel" data-tab-panel="measurements">
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-header">
+                    <h3>Submit Clothing &amp; Measurement Details</h3>
+                </div>
+                <form method="POST" action="{{ url_for('customer.save_measurement') }}">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Profile Name</label>
+                            <input type="text" name="profile_name" placeholder="e.g. Slim Formal Shirt Fit" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Garment Type</label>
+                            <select name="garment_type" required>
+                                {% for g in garment_types %}
+                                    <option value="{{ g }}">{{ g }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Unit</label>
+                            <select name="unit">
+                                <option value="inches">Inches</option>
+                                <option value="cm">Centimeters (cm)</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Chest / Bust</label>
+                            <input type="text" name="chest" placeholder="e.g. 40">
+                        </div>
+                        <div class="form-group">
+                            <label>Waist</label>
+                            <input type="text" name="waist" placeholder="e.g. 34">
+                        </div>
+                        <div class="form-group">
+                            <label>Hip</label>
+                            <input type="text" name="hip" placeholder="e.g. 39">
+                        </div>
+                        <div class="form-group">
+                            <label>Shoulder</label>
+                            <input type="text" name="shoulder" placeholder="e.g. 18">
+                        </div>
+                        <div class="form-group">
+                            <label>Sleeve Length</label>
+                            <input type="text" name="sleeve_length" placeholder="e.g. 25">
+                        </div>
+                        <div class="form-group">
+                            <label>Garment Length</label>
+                            <input type="text" name="garment_length" placeholder="e.g. 29">
+                        </div>
+                        <div class="form-group">
+                            <label>Neck / Collar</label>
+                            <input type="text" name="neck" placeholder="e.g. 15.5">
+                        </div>
+                        <div class="form-group">
+                            <label>Inseam (Trousers)</label>
+                            <input type="text" name="inseam" placeholder="e.g. 31">
+                        </div>
+                        <div class="form-group full">
+                            <label>Fit &amp; Posture Notes</label>
+                            <textarea name="custom_notes" rows="2" placeholder="Slim fit, relaxed waist, left shoulder drop, etc."></textarea>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save Measurement Profile</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>Saved Measurement Profiles</h3>
+                </div>
+                {% if measurements %}
+                    {% for m in measurements %}
+                        <div style="border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px;">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">
+                                <strong>{{ m.profile_name }}</strong>
+                                <span class="badge badge-assigned">{{ m.measurement_id }}</span>
+                            </div>
+                            <small style="color:var(--text-muted);">{{ m.garment_type }} ({{ m.unit }})</small>
+                            <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:10px; font-size:0.82rem;">
+                                <div>Chest: <strong>{{ m.chest or '-' }}</strong></div>
+                                <div>Waist: <strong>{{ m.waist or '-' }}</strong></div>
+                                <div>Hip: <strong>{{ m.hip or '-' }}</strong></div>
+                                <div>Shoulder: <strong>{{ m.shoulder or '-' }}</strong></div>
+                                <div>Sleeve: <strong>{{ m.sleeve_length or '-' }}</strong></div>
+                                <div>Length: <strong>{{ m.garment_length or '-' }}</strong></div>
+                                <div>Neck: <strong>{{ m.neck or '-' }}</strong></div>
+                                <div>Inseam: <strong>{{ m.inseam or '-' }}</strong></div>
+                            </div>
+                            {% if m.custom_notes %}
+                                <p style="font-size:0.82rem; color:var(--text-muted); margin-top:8px;">Notes: {{ m.custom_notes }}</p>
+                            {% endif %}
+                            <small style="color:var(--text-muted);">Last updated by: {{ m.updated_by }}</small>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="empty-state">No measurement profiles saved yet.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 4: Appointments -->
+    <div class="tab-panel" data-tab-panel="appointments">
+        <div class="card">
+            <div class="card-header">
+                <h3>My Appointments</h3>
+            </div>
+            {% if appointments %}
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Garment &amp; Service</th>
+                                <th>Date &amp; Slot</th>
+                                <th>Status</th>
+                                <th>Linked Order</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for a in appointments %}
+                            <tr>
+                                <td><strong>{{ a.appointment_id }}</strong></td>
+                                <td>{{ a.garment_type }}<br><small style="color:var(--text-muted);">{{ a.service_type }}</small></td>
+                                <td>{{ a.appointment_date }}<br><small>{{ a.time_slot }}</small></td>
+                                <td><span class="badge badge-{{ a.status | lower }}">{{ a.status }}</span></td>
+                                <td>
+                                    {% if a.linked_order_id %}
+                                        <a href="{{ url_for('main.order_detail', order_id=a.linked_order_id) }}" style="color:var(--info); font-weight:600;">
+                                            {{ a.linked_order_id }}
+                                        </a>
+                                    {% else %}-{% endif %}
+                                </td>
+                                <td>
+                                    {% if a.status not in ('Cancelled', 'Completed') %}
+                                        <form method="POST" action="{{ url_for('customer.cancel_appointment', appointment_id=a.appointment_id) }}">
+                                            <button type="submit" class="btn btn-sm btn-danger">Cancel</button>
+                                        </form>
+                                    {% else %}
+                                        <span style="color:var(--text-muted); font-size:0.82rem;">Closed</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state">No appointments booked yet.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Tab 5: Feedback -->
+    <div class="tab-panel" data-tab-panel="feedback">
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-header">
+                    <h3>Rate &amp; Review Your Tailoring Experience</h3>
+                </div>
+                <form method="POST" action="{{ url_for('customer.submit_feedback') }}">
+                    <div class="form-group">
+                        <label for="order_id">Select Order (Optional)</label>
+                        <select name="order_id" id="order_id">
+                            <option value="">General Studio Experience</option>
+                            {% for o in orders %}
+                                <option value="{{ o.order_id }}">{{ o.order_id }} &mdash; {{ o.garment_type }} ({{ o.status }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="rating">Star Rating</label>
+                        <select name="rating" id="rating" required>
+                            <option value="5">5 Stars &mdash; Excellent</option>
+                            <option value="4">4 Stars &mdash; Very Good</option>
+                            <option value="3">3 Stars &mdash; Satisfactory</option>
+                            <option value="2">2 Stars &mdash; Needs Improvement</option>
+                            <option value="1">1 Star &mdash; Poor</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="comment">Your Feedback</label>
+                        <textarea name="comment" id="comment" rows="3" placeholder="Share your experience with fitting, stitching quality, and delivery..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Submit Feedback</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>My Submitted Reviews</h3>
+                </div>
+                {% if feedbacks %}
+                    {% for fb in feedbacks %}
+                        <div style="border-bottom:1px solid var(--border); padding-bottom:12px; margin-bottom:12px;">
+                            <div style="display:flex; justify-content:space-between;">
+                                <strong>Order: {{ fb.order_id or 'General' }}</strong>
+                                <span class="stars">{% for _ in range(fb.rating) %}&#9733;{% endfor %}</span>
+                            </div>
+                            <p style="font-size:0.9rem; margin-top:4px;">"{{ fb.comment }}"</p>
+                            {% if fb.admin_reply %}
+                                <p style="font-size:0.83rem; color:var(--navy); background:#f8fafc; padding:8px; border-radius:6px; margin-top:6px;">
+                                    <strong>Admin Reply:</strong> {{ fb.admin_reply }}
+                                </p>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="empty-state">You haven't submitted any feedback yet.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 6: SNS Notification Log -->
+    <div class="tab-panel" data-tab-panel="notifications">
+        <div class="card">
+            <div class="card-header">
+                <h3>Automated Notification History (Amazon SNS)</h3>
+            </div>
+            {% if notifications %}
+                {% for n in notifications %}
+                    <div style="border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:10px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <strong>{{ n.subject }}</strong>
+                            <span class="badge badge-assigned">{{ n.channel }}</span>
+                        </div>
+                        <p style="font-size:0.9rem; margin-top:4px; color:var(--text-muted);">{{ n.message }}</p>
+                        <small style="color:var(--text-muted);">{{ n.created_at }}</small>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">No notifications yet.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

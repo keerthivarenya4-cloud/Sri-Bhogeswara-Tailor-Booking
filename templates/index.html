@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}TailorBooking | Bespoke Cloud Tailoring Platform{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="container hero-grid">
+        <div>
+            <span class="hero-badge">AWS Cloud-Powered Tailoring Atelier</span>
+            <h1>Precision Tailoring, <span>Tracked in the Cloud.</span></h1>
+            <p>
+                Book fitting appointments online, store exact body measurements, get paired with master tailors,
+                and track every stitch from cutting to doorstep delivery with instant notifications.
+            </p>
+            <div class="hero-actions">
+                {% if current_user %}
+                    <a href="{{ url_for('main.dashboard_redirect') }}" class="btn btn-primary">Go to My Dashboard</a>
+                {% else %}
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-primary">Book Your First Fitting</a>
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light">Sign In (Customer / Tailor / Admin)</a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="hero-card">
+            <h3 style="color: #f3d285; margin-bottom: 6px;">Live Cloud Architecture</h3>
+            <p style="font-size: 0.9rem; margin-bottom: 10px; color: #cbd5e1;">
+                Built for local tailoring boutiques with enterprise-grade AWS reliability.
+            </p>
+            <div class="hero-stat-grid">
+                <div class="hero-stat">
+                    <strong>EC2</strong>
+                    <span>Flask Web Hosting</span>
+                </div>
+                <div class="hero-stat">
+                    <strong>DynamoDB</strong>
+                    <span>NoSQL Order &amp; Fit Data</span>
+                </div>
+                <div class="hero-stat">
+                    <strong>SNS</strong>
+                    <span>Instant Booking Alerts</span>
+                </div>
+                <div class="hero-stat">
+                    <strong>IAM</strong>
+                    <span>Zero-Key Role Security</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="section-header">
+            <h2>Three Seamless Role Portals</h2>
+            <p>Every stakeholder works inside a dedicated, real-time workspace.</p>
+        </div>
+        <div class="grid-3">
+            <div class="card">
+                <h3>Customer Portal</h3>
+                <p style="color: var(--text-muted); font-size: 0.94rem;">
+                    Register online, pick an appointment slot, save reusable measurement profiles,
+                    track stitching progress &amp; delivery schedules, and submit star ratings.
+                </p>
+            </div>
+            <div class="card">
+                <h3>Tailor Workbench</h3>
+                <p style="color: var(--text-muted); font-size: 0.94rem;">
+                    View assigned orders, inspect and refine customer body measurements, update stages
+                    (Cutting &rarr; Stitching &rarr; Quality Check), and update delivery status.
+                </p>
+            </div>
+            <div class="card">
+                <h3>Admin Control Center</h3>
+                <p style="color: var(--text-muted); font-size: 0.94rem;">
+                    Manage customers and tailors, assign incoming orders to specialists, confirm or
+                    reschedule appointments, monitor all orders, and reply to feedback.
+                </p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section" style="background: #fff; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);">
+    <div class="container">
+        <div class="section-header">
+            <h2>Garments &amp; Services We Craft</h2>
+            <p>{{ tailor_count }} active master tailors ready for custom stitching and alterations.</p>
+        </div>
+        <div class="grid-3">
+            {% for garment in garment_types[:6] %}
+                <div class="card" style="padding: 18px 20px;">
+                    <strong style="color: var(--navy);">{{ garment }}</strong>
+                    <p style="font-size: 0.86rem; color: var(--text-muted); margin-top: 4px;">
+                        Custom measurement profile, fabric consultation &amp; doorstep delivery tracking.
+                    </p>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="section">
+    <div class="container">
+        <div class="section-header">
+            <h2>Verified Customer Feedback</h2>
+            <p>Real ratings shared by TailorBooking customers.</p>
+        </div>
+        {% if reviews %}
+            <div class="grid-2">
+                {% for fb in reviews %}
+                    <div class="card">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                            <strong>{{ fb.customer_name }}</strong>
+                            <span class="stars">
+                                {% for _ in range(fb.rating) %}&#9733;{% endfor %}{% for _ in range(5 - fb.rating) %}&#9734;{% endfor %}
+                            </span>
+                        </div>
+                        <p style="color: var(--text); font-size: 0.94rem;">"{{ fb.comment }}"</p>
+                        {% if fb.tailor_name %}
+                            <p style="font-size: 0.82rem; color: var(--text-muted); margin-top: 8px;">
+                                Tailor: {{ fb.tailor_name }}
+                            </p>
+                        {% endif %}
+                        {% if fb.admin_reply %}
+                            <div style="margin-top: 10px; padding: 10px; background: #f8fafc; border-radius: 8px; font-size: 0.84rem;">
+                                <strong>Atelier Reply:</strong> {{ fb.admin_reply }}
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="card empty-state">No customer reviews yet.</div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

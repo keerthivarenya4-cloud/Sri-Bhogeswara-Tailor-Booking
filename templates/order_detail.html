@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Order {{ order.order_id }} | TailorBooking{% endblock %}
+
+{% block content %}
+<div class="container dashboard-wrap">
+    <div class="dash-header">
+        <div>
+            <h1>Order {{ order.order_id }}</h1>
+            <p class="dash-subtitle">{{ order.garment_type }} &mdash; {{ order.fabric_details }}</p>
+        </div>
+        <a href="{{ url_for('main.dashboard_redirect') }}" class="btn btn-outline">&larr; Back to Dashboard</a>
+    </div>
+
+    <div class="card" style="margin-bottom: 20px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+                <strong>Live Tailoring Pipeline</strong>
+                <span class="badge badge-{{ order.status | lower | replace(' ', '-') }}" style="margin-left:8px;">
+                    {{ order.status }} ({{ order.progress_percent }}%)
+                </span>
+            </div>
+            <div>
+                Delivery Status:
+                <span class="badge badge-{{ order.delivery_status | lower | replace(' ', '-') }}">{{ order.delivery_status }}</span>
+            </div>
+        </div>
+
+        {% set current_idx = order_statuses.index(order.status) if order.status in order_statuses else 0 %}
+        <div class="stepper">
+            {% for st in order_statuses %}
+                {% set idx = loop.index0 %}
+                <div class="step-item {% if idx < current_idx %}done{% elif idx == current_idx %}current{% endif %}">
+                    {{ loop.index }}. {{ st }}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <h3>Order &amp; Delivery Summary</h3>
+            </div>
+            <p><strong>Customer:</strong> {{ order.customer_name }}</p>
+            <p><strong>Assigned Tailor:</strong> {{ order.tailor_name }}</p>
+            <p><strong>Appointment ID:</strong> {{ order.appointment_id or 'Walk-in / Direct' }}</p>
+            <p><strong>Estimated Price:</strong> &#8377;{{ order.price }}</p>
+            <p><strong>Delivery Method:</strong> {{ order.delivery_method }}</p>
+            <p><strong>Expected Delivery Date:</strong> {{ order.expected_delivery_date or 'TBD' }}</p>
+            <p><strong>Delivery Address:</strong> {{ order.delivery_address or 'Store Pickup' }}</p>
+            <p><strong>Style Notes:</strong> {{ order.style_notes or '-' }}</p>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3>Measurement Snapshot</h3>
+            </div>
+            {% if measurement %}
+                <p><strong>Profile:</strong> {{ measurement.profile_name }} ({{ measurement.measurement_id }})</p>
+                <p><strong>Unit:</strong> {{ measurement.unit }}</p>
+                <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:10px;">
+                    <div>Chest: <strong>{{ measurement.chest or '-' }}</strong></div>
+                    <div>Waist: <strong>{{ measurement.waist or '-' }}</strong></div>
+                    <div>Hip: <strong>{{ measurement.hip or '-' }}</strong></div>
+                    <div>Shoulder: <strong>{{ measurement.shoulder or '-' }}</strong></div>
+                    <div>Sleeve: <strong>{{ measurement.sleeve_length or '-' }}</strong></div>
+                    <div>Length: <strong>{{ measurement.garment_length or '-' }}</strong></div>
+                    <div>Neck: <strong>{{ measurement.neck or '-' }}</strong></div>
+                    <div>Inseam: <strong>{{ measurement.inseam or '-' }}</strong></div>
+                </div>
+                {% if measurement.custom_notes %}
+                    <p style="margin-top:10px;"><strong>Fit Notes:</strong> {{ measurement.custom_notes }}</p>
+                {% endif %}
+            {% else %}
+                <div class="empty-state">No measurement profile attached to this order yet.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card" style="margin-top: 20px;">
+        <div class="card-header">
+            <h3>Order Activity Timeline</h3>
+        </div>
+        {% for entry in order.timeline | reverse %}
+            <div style="border-left: 3px solid var(--gold); padding-left: 14px; margin-bottom: 12px;">
+                <strong>{{ entry.status }}</strong> &mdash; {{ entry.note }}<br>
+                <small style="color:var(--text-muted);">{{ entry.timestamp }} &bull; Updated by {{ entry.updated_by }}</small>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+{% block title %}Admin Control Center | TailorBooking{% endblock %}
+
+{% block content %}
+<div class="container dashboard-wrap">
+    <div class="dash-header">
+        <div>
+            <h1>Admin Control Center</h1>
+            <p class="dash-subtitle">Manage customers, tailors, appointments, order assignments &amp; customer feedback.</p>
+        </div>
+    </div>
+
+    <div class="grid-4">
+        <div class="kpi-card">
+            <div class="kpi-label">Total Orders</div>
+            <div class="kpi-value">{{ all_orders_count }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Unassigned / Pending</div>
+            <div class="kpi-value">{{ pending_orders_count }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Customers / Tailors</div>
+            <div class="kpi-value">{{ customers | length }} / {{ tailors | length }}</div>
+        </div>
+        <div class="kpi-card">
+            <div class="kpi-label">Avg Rating</div>
+            <div class="kpi-value">{{ avg_rating }} &#9733;</div>
+        </div>
+    </div>
+
+    <div class="tab-bar">
+        <button class="tab-btn" data-tab="orders">Orders &amp; Tailor Assignment ({{ all_orders_count }})</button>
+        <button class="tab-btn" data-tab="appointments">Appointments ({{ appointments | length }})</button>
+        <button class="tab-btn" data-tab="users">Customers &amp; Tailors</button>
+        <button class="tab-btn" data-tab="feedback">Feedback Moderation ({{ feedbacks | length }})</button>
+        <button class="tab-btn" data-tab="notifications">SNS Log</button>
+    </div>
+
+    <!-- Tab 1: Monitor All Orders & Assign Tailors -->
+    <div class="tab-panel" data-tab-panel="orders">
+        <div class="card">
+            <div class="card-header">
+                <h3>All Tailoring Orders</h3>
+                <form method="GET" action="{{ url_for('admin.dashboard') }}" style="display:flex; gap:8px; align-items:center;">
+                    <select name="status" style="padding:6px 10px;">
+                        <option value="">All Statuses</option>
+                        {% for st in order_statuses %}
+                            <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+                        {% endfor %}
+                    </select>
+                    <button type="submit" class="btn btn-sm btn-outline">Filter</button>
+                </form>
+            </div>
+            {% if orders %}
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Order</th>
+                                <th>Customer</th>
+                                <th>Status &amp; Delivery</th>
+                                <th>Assign Tailor / Price / Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for o in orders %}
+                            <tr>
+                                <td>
+                                    <strong><a href="{{ url_for('main.order_detail', order_id=o.order_id) }}" style="color:var(--info);">{{ o.order_id }}</a></strong><br>
+                                    <small>{{ o.garment_type }}</small>
+                                </td>
+                                <td>
+                                    <strong>{{ o.customer_name }}</strong><br>
+                                    <small style="color:var(--text-muted);">Tailor: {{ o.tailor_name }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge badge-{{ o.status | lower | replace(' ', '-') }}">{{ o.status }}</span>
+                                    <div style="font-size:0.8rem; margin-top:4px;">Delivery: {{ o.delivery_status }}</div>
+                                    <small style="color:var(--text-muted);">Due: {{ o.expected_delivery_date or 'TBD' }}</small>
+                                </td>
+                                <td>
+                                    <form method="POST" action="{{ url_for('admin.assign_order', order_id=o.order_id) }}"
+                                          style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                                        <select name="tailor_id" style="width:auto; min-width:150px; padding:6px;">
+                                            <option value="">Select Tailor...</option>
+                                            {% for t in tailors %}
+                                                {% if t.is_active %}
+                                                <option value="{{ t.user_id }}" {% if o.tailor_id == t.user_id %}selected{% endif %}>
+                                                    {{ t.name }}
+                                                </option>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </select>
+                                        <input type="number" name="price" value="{{ o.price }}" placeholder="Price" style="width:90px; padding:6px;">
+                                        <input type="date" name="expected_delivery_date" value="{{ o.expected_delivery_date }}" style="width:140px; padding:6px;">
+                                        <button type="submit" class="btn btn-sm btn-primary">Assign</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state">No orders match this filter.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Tab 2: Manage Appointments -->
+    <div class="tab-panel" data-tab-panel="appointments">
+        <div class="card">
+            <div class="card-header">
+                <h3>Customer Appointments</h3>
+            </div>
+            {% if appointments %}
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID &amp; Customer</th>
+                                <th>Garment &amp; Service</th>
+                                <th>Current Status</th>
+                                <th>Update Schedule / Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for a in appointments %}
+                            <tr>
+                                <td>
+                                    <strong>{{ a.appointment_id }}</strong><br>
+                                    {{ a.customer_name }}<br>
+                                    <small style="color:var(--text-muted);">{{ a.customer_phone }}</small>
+                                </td>
+                                <td>{{ a.garment_type }}<br><small>{{ a.service_type }}</small></td>
+                                <td><span class="badge badge-{{ a.status | lower }}">{{ a.status }}</span></td>
+                                <td>
+                                    <form method="POST" action="{{ url_for('admin.update_appointment', appointment_id=a.appointment_id) }}"
+                                          style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                                        <select name="status" style="width:auto; padding:6px;">
+                                            {% for ast in appointment_statuses %}
+                                                <option value="{{ ast }}" {% if a.status == ast %}selected{% endif %}>{{ ast }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <input type="date" name="appointment_date" value="{{ a.appointment_date }}" style="width:140px; padding:6px;">
+                                        <input type="text" name="time_slot" value="{{ a.time_slot }}" style="width:165px; padding:6px;">
+                                        <button type="submit" class="btn btn-sm btn-navy">Save</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="empty-state">No appointments found.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Tab 3: Manage Customers & Tailors -->
+    <div class="tab-panel" data-tab-panel="users">
+        <div class="grid-2">
+            <div class="card">
+                <div class="card-header">
+                    <h3>Add New Tailor</h3>
+                </div>
+                <form method="POST" action="{{ url_for('admin.add_tailor') }}">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Tailor Full Name</label>
+                            <input type="text" name="name" placeholder="e.g. Vikram Rathore" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Email</label>
+                            <input type="email" name="email" placeholder="vikram@tailorbooking.com" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Phone</label>
+                            <input type="tel" name="phone" placeholder="+91-98XXXXXXXX">
+                        </div>
+                        <div class="form-group">
+                            <label>Experience (Years)</label>
+                            <input type="number" name="experience_years" value="5" min="1">
+                        </div>
+                        <div class="form-group">
+                            <label>Specialty</label>
+                            <input type="text" name="specialty" placeholder="Sherwani, Suits, Alterations">
+                        </div>
+                        <div class="form-group">
+                            <label>Initial Password</label>
+                            <input type="text" name="password" value="Tailor@123" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Create Tailor Account</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3>Registered Tailors ({{ tailors | length }})</h3>
+                </div>
+                {% for t in tailors %}
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border);">
+                        <div>
+                            <strong>{{ t.name }}</strong>
+                            <span class="badge {% if t.is_active %}badge-active{% else %}badge-inactive{% endif %}">
+                                {{ 'Active' if t.is_active else 'Inactive' }}
+                            </span><br>
+                            <small style="color:var(--text-muted);">{{ t.email }} &bull; {{ t.specialty }}</small>
+                        </div>
+                        <form method="POST" action="{{ url_for('admin.toggle_user', user_id=t.user_id) }}">
+                            <button type="submit" class="btn btn-sm btn-outline">
+                                {{ 'Deactivate' if t.is_active else 'Activate' }}
+                            </button>
+                        </form>
+                    </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:20px;">
+            <div class="card-header">
+                <h3>Registered Customers ({{ customers | length }})</h3>
+            </div>
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Customer ID</th>
+                            <th>Name &amp; Contact</th>
+                            <th>Address</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in customers %}
+                        <tr>
+                            <td><strong>{{ c.user_id }}</strong></td>
+                            <td>{{ c.name }}<br><small style="color:var(--text-muted);">{{ c.email }} | {{ c.phone }}</small></td>
+                            <td>{{ c.address or '-' }}</td>
+                            <td>
+                                <span class="badge {% if c.is_active %}badge-active{% else %}badge-inactive{% endif %}">
+                                    {{ 'Active' if c.is_active else 'Inactive' }}
+                                </span>
+                            </td>
+                            <td>
+                                <form method="POST" action="{{ url_for('admin.toggle_user', user_id=c.user_id) }}">
+                                    <button type="submit" class="btn btn-sm btn-outline">
+                                        {{ 'Deactivate' if c.is_active else 'Activate' }}
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tab 4: Feedback Moderation -->
+    <div class="tab-panel" data-tab-panel="feedback">
+        <div class="card">
+            <div class="card-header">
+                <h3>Customer Feedback &amp; Ratings</h3>
+            </div>
+            {% if feedbacks %}
+                {% for fb in feedbacks %}
+                <div style="border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div>
+                            <strong>{{ fb.customer_name }}</strong>
+                            <small style="color:var(--text-muted);">(Order: {{ fb.order_id or 'General' }})</small>
+                        </div>
+                        <div>
+                            <span class="stars">{% for _ in range(fb.rating) %}&#9733;{% endfor %}</span>
+                            <span class="badge badge-{{ fb.status | lower }}" style="margin-left:8px;">{{ fb.status }}</span>
+                        </div>
+                    </div>
+                    <p style="margin:8px 0;">"{{ fb.comment }}"</p>
+                    <form method="POST" action="{{ url_for('admin.update_feedback', feedback_id=fb.feedback_id) }}"
+                          style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                        <input type="text" name="admin_reply" value="{{ fb.admin_reply }}" placeholder="Write an admin response..." style="flex:1; min-width:220px; padding:6px 10px;">
+                        <select name="status" style="width:auto; padding:6px;">
+                            <option value="Published" {% if fb.status == 'Published' %}selected{% endif %}>Published</option>
+                            <option value="Hidden" {% if fb.status == 'Hidden' %}selected{% endif %}>Hidden</option>
+                        </select>
+                        <button type="submit" class="btn btn-sm btn-navy">Save Response</button>
+                    </form>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">No feedback submitted yet.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Tab 5: SNS Notification Log -->
+    <div class="tab-panel" data-tab-panel="notifications">
+        <div class="card">
+            <div class="card-header">
+                <h3>Recent System Notifications (Amazon SNS)</h3>
+            </div>
+            {% if notifications %}
+                {% for n in notifications %}
+                <div style="border-bottom:1px solid var(--border); padding:10px 0;">
+                    <div style="display:flex; justify-content:space-between;">
+                        <strong>{{ n.subject }}</strong>
+                        <span class="badge badge-assigned">{{ n.channel }}</span>
+                    </div>
+                    <small style="color:var(--text-muted);">To: {{ n.recipient_email or n.user_id }} &bull; {{ n.created_at }}</small>
+                    <p style="font-size:0.88rem; margin-top:4px;">{{ n.message }}</p>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">No notifications logged yet.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

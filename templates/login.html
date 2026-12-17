@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Login | TailorBooking{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+    <div class="auth-card">
+        <h1>Sign In to TailorBooking</h1>
+        <p style="color: var(--text-muted); font-size: 0.92rem; margin-bottom: 22px;">
+            Access your Customer, Tailor, or Admin dashboard.
+        </p>
+
+        <form method="POST" action="{{ url_for('auth.login') }}">
+            <div class="form-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" name="email" placeholder="you@example.com" required>
+            </div>
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter your password" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 8px;">
+                Sign In
+            </button>
+        </form>
+
+        <p style="text-align: center; margin-top: 16px; font-size: 0.88rem; color: var(--text-muted);">
+            New customer?
+            <a href="{{ url_for('auth.register') }}" style="color: var(--navy); font-weight: 700;">Create an account</a>
+        </p>
+
+        <div class="demo-box">
+            <strong>Quick Demo Credentials (1-Click Fill):</strong>
+            <div class="demo-btns">
+                <button type="button" class="btn btn-sm btn-outline"
+                        data-demo-email="arjun@example.com" data-demo-password="Customer@123">
+                    Customer (Arjun)
+                </button>
+                <button type="button" class="btn btn-sm btn-outline"
+                        data-demo-email="rajesh@tailorbooking.com" data-demo-password="Tailor@123">
+                    Tailor (Rajesh)
+                </button>
+                <button type="button" class="btn btn-sm btn-navy"
+                        data-demo-email="admin@tailorbooking.com" data-demo-password="Admin@123">
+                    Admin (Ananya)
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
